@@ -3,6 +3,10 @@ name: Android APK
 on:
   push:
     branches: [feat/long-tail-scan-settle]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'backend/**'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +33,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx tsc --noEmit
       - run: npx expo prebuild --platform android
-      - run: ./gradlew assembleRelease --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
