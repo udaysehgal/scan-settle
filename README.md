@@ -32,3 +32,8 @@ The project began with `npx solana-mobile@latest create scan-settle --template e
 ## Build window
 
 The native checkout, invoice parser, price service, devnet transfer flow and APK workflow were built during Long Tail.
+
+The [Android emulator run](https://github.com/udaysehgal/scan-settle/actions/runs/49143242236) verified a clean APK install and the Mobile Wallet Adapter handoff.
+
+- [App launch on the emulator](docs/android-connect.png)
+- [Fake Wallet authorization request](docs/android-wallet-handoff.png)
