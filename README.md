@@ -4,7 +4,7 @@ Scan a merchant's rupee invoice, review its SOL quote, and approve a test SOL pa
 
 ## Install and try
 
-Generate the Android APK using the Android workflow, or build locally with a JDK and Android SDK.
+[Download the standalone devnet APK](https://github.com/udaysehgal/scan-settle/releases/download/long-tail-android/Scan-Settle-Devnet.apk). You can also use the Android workflow or build locally with a JDK and Android SDK.
 
 ```sh
 npm install
