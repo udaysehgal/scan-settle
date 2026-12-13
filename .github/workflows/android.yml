@@ -26,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npx tsc --noEmit
       - run: npx expo prebuild --platform android
       - run: ./gradlew assembleRelease --no-daemon
