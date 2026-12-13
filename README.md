@@ -1,55 +1,34 @@
-# scan-settle
+# Scan & Settle
 
-This is an [Expo](https://expo.dev) project created with [
-`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Scan a merchant's rupee invoice, review its SOL quote, and approve a test SOL payment through your Android wallet.
 
-## Get started
+## Install and try
 
-1. Install dependencies
+Generate the Android APK using the Android workflow, or build locally with a JDK and Android SDK.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project
-uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
+npx expo prebuild --platform android
+cd android
+./gradlew assembleRelease
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you
-can start developing.
+The standalone APK is at `android/app/build/outputs/apk/release/app-release.apk`. Install it and a Mobile Wallet Adapter wallet such as Fake Wallet for an emulator. Connect on Solana devnet and fund the test wallet with test SOL. On the Checkout tab, scan the [sample invoice](https://scan-settle-quotes.vercel.app/) or tap **Try a ₹49 example**. Review the recipient and amount, tap **Review in wallet**, and approve. Follow the confirmed signature to Solana Explorer.
 
-## Learn more
+An invoice has this form.
 
-To learn more about developing your project with Expo, look at the following resources:
+```text
+scan-settle://invoice?recipient=DEVNET_PUBLIC_KEY&inr=49.00
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with
-  our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll
-  create a project that runs on Android, iOS, and the web.
+## How CoinGecko API is used
 
-## Join the community
+The separate quote service fetches a timestamped SOL/INR price from CoinGecko and returns a 90-second quote. The checkout converts invoice paise to exact integer lamports and labels the source. An expired quote must be refreshed before wallet approval. An optional CoinGecko subscription key belongs in the quote server's environment, outside the Android app.
 
-Join our community of developers creating universal apps.
+## How Solana Mobile is used
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The project began with `npx solana-mobile@latest create scan-settle --template expo-web3js-paper`. Expo Camera reads the invoice QR. The template's Mobile Wallet Adapter connects to devnet. The checkout then obtains a fresh blockhash, asks the connected wallet to sign and send, and checks confirmation. Only devnet payments are enabled.
+
+## Build window
+
+The native checkout, invoice parser, price service, devnet transfer flow and APK workflow were built during Long Tail.

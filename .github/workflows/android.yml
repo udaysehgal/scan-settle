@@ -1,0 +1,38 @@
+name: Android APK
+
+on:
+  push:
+    branches: [feat/long-tail-scan-settle]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: true
+      EXPO_PUBLIC_QUOTE_ORIGIN: https://scan-settle-quotes.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform android
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-settle-android
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
