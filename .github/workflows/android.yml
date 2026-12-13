@@ -1,0 +1,76 @@
+name: Android APK
+
+on:
+  push:
+    branches: [feat/long-tail-scan-settle]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'backend/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: true
+      EXPO_PUBLIC_QUOTE_ORIGIN: https://scan-settle-quotes.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm install --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform android
+      - run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-settle-android
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: scan-settle-android
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            npx --yes solana-mobile@latest device install fakewallet
+            python3 .github/scripts/android-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-settle-emulator
+          path: android-*.png
+          if-no-files-found: ignore

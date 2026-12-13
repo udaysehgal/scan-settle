@@ -43,3 +43,4 @@ tmp/
 # https://docs.expo.dev/workflow/continuous-native-generation/
 /android
 /ios
+.vercel/

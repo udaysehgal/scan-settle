@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "scan-settle",
+    "name": "Scan & Settle",
     "slug": "scan-settle",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
         "backgroundColor": "#ffffff"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.scan_settle"
+      "package": "com.udaysehgal.scansettle"
     },
     "web": {
       "bundler": "metro",
@@ -32,6 +32,7 @@
         }
       ],
       "expo-font",
+      ["expo-camera", { "cameraPermission": "Allow Scan & Settle to scan invoice QR codes.", "recordAudioAndroid": false }],
       "expo-image",
       "expo-router",
       [

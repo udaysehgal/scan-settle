@@ -4,7 +4,7 @@ import React from 'react'
 
 export default function SettingsLayout() {
   return (
-    <Stack screenOptions={{ headerTitle: 'Demo', headerRight: () => <WalletUiDropdown /> }}>
+    <Stack screenOptions={{ headerTitle: 'Checkout', headerRight: () => <WalletUiDropdown /> }}>
       <Stack.Screen name="index" />
     </Stack>
   )
