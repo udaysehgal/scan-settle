@@ -24,11 +24,11 @@ def wait_for(operation, expected, timeout=70):
     raise RuntimeError(f"Timed out waiting for {expected}")
 
 
-def connect_button():
+def visible_label(label):
     adb("shell", "uiautomator", "dump", "/sdcard/scan-settle.xml")
     tree = ElementTree.fromstring(adb("shell", "cat", "/sdcard/scan-settle.xml"))
     for element in tree.iter("node"):
-        if (element.get("text") or element.get("content-desc", "")).strip() == "Connect":
+        if (element.get("text") or element.get("content-desc", "")).strip() == label:
             bounds = [int(value) for value in re.findall(r"\d+", element.get("bounds", ""))]
             if len(bounds) == 4:
                 return str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2)
@@ -48,7 +48,7 @@ if len(apks) != 1:
     raise RuntimeError(f"Expected one standalone APK, found {len(apks)}")
 adb("install", str(apks[0]), timeout=120)
 adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
-point = wait_for(connect_button, "the native Connect button")
+point = wait_for(lambda: visible_label("Connect"), "the native Connect button")
 Path("android-connect.png").write_bytes(adb("exec-out", "screencap", "-p"))
 wallets = [
     line.removeprefix("package:").strip()
@@ -60,3 +60,10 @@ if not wallets:
 adb("shell", "input", "tap", *point)
 print(wait_for(lambda: resumed(wallets), "Mobile Wallet Adapter to open Fake Wallet"))
 Path("android-wallet-handoff.png").write_bytes(adb("exec-out", "screencap", "-p"))
+sign_in = wait_for(lambda: visible_label("SIGN IN"), "Fake Wallet sign-in approval")
+adb("shell", "input", "tap", *sign_in)
+example = wait_for(lambda: visible_label("Try a ₹49 example"), "the native checkout after signed wallet login")
+adb("shell", "input", "tap", *example)
+wait_for(lambda: visible_label("Price data by CoinGecko ↗"), "the live CoinGecko quote inside the Android app")
+Path("android-checkout.png").write_bytes(adb("exec-out", "screencap", "-p"))
+print("The installed app completed Fake Wallet sign-in and quoted the live ₹49 invoice.")

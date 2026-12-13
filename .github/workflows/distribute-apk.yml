@@ -3,7 +3,7 @@ name: Verify the packaged devnet APK
 on:
   push:
     branches: [feat/long-tail-apk-distribution]
-    paths: [.github/workflows/distribute-apk.yml]
+    paths: [.github/workflows/distribute-apk.yml, .github/scripts/android-smoke.py]
 
 permissions:
   actions: read
