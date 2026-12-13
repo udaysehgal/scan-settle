@@ -1,4 +1,4 @@
-name: Publish devnet APK
+name: Verify the packaged devnet APK
 
 on:
   push:
@@ -7,30 +7,40 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/download-artifact@v4
         with:
           name: scan-settle-android
           path: apk
           github-token: ${{ github.token }}
           run-id: '49141257952'
-      - name: Verify and publish the test build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Enable KVM
         run: |
-          test -f apk/app-release.apk
-          unzip -tq apk/app-release.apk
-          unzip -p apk/app-release.apk assets/index.android.bundle > /dev/null
-          mv apk/app-release.apk apk/Scan-Settle-Devnet.apk
-          gh release create long-tail-android apk/Scan-Settle-Devnet.apk \
-            --target e8dfddb162fc63aebc8887115a8aafd9b83ff672 \
-            --prerelease \
-            --title 'Scan & Settle Android devnet build' \
-            --notes 'Standalone Android APK for the Long Tail hackathon. Install with a Mobile Wallet Adapter wallet and use only Solana devnet test SOL. Sample invoice and CoinGecko quote service: https://scan-settle-quotes.vercel.app/'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            npx --yes solana-mobile@latest device install fakewallet
+            python3 .github/scripts/android-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-settle-emulator
+          path: android-*.png
+          if-no-files-found: ignore
