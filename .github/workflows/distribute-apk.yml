@@ -1,0 +1,36 @@
+name: Publish devnet APK
+
+on:
+  push:
+    branches: [feat/long-tail-apk-distribution]
+    paths: [.github/workflows/distribute-apk.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scan-settle-android
+          path: apk
+          github-token: ${{ github.token }}
+          run-id: '49141257952'
+      - name: Verify and publish the test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -f apk/app-release.apk
+          unzip -tq apk/app-release.apk
+          unzip -p apk/app-release.apk assets/index.android.bundle > /dev/null
+          mv apk/app-release.apk apk/Scan-Settle-Devnet.apk
+          gh release create long-tail-android apk/Scan-Settle-Devnet.apk \
+            --target e8dfddb162fc63aebc8887115a8aafd9b83ff672 \
+            --prerelease \
+            --title 'Scan & Settle Android devnet build' \
+            --notes 'Standalone Android APK for the Long Tail hackathon. Install with a Mobile Wallet Adapter wallet and use only Solana devnet test SOL. Sample invoice and CoinGecko quote service: https://scan-settle-quotes.vercel.app/'
