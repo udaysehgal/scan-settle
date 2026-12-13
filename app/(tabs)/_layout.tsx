@@ -21,10 +21,17 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="charge"
+        options={{
+          title: 'Charge',
+          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="qrcode" color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
         name="demo"
         options={{
           title: 'Checkout',
-          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="ladybug.fill" color={color as string} />,
+          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="camera.viewfinder" color={color as string} />,
         }}
       />
     </Tabs>

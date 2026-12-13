@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [feat/long-tail-scan-settle]
+    branches: [feat/long-tail-scan-settle, feat/merchant-mode]
     paths-ignore:
       - 'README.md'
       - 'docs/**'
@@ -68,9 +68,12 @@ jobs:
           script: |
             npx --yes solana-mobile@latest device install fakewallet
             python3 .github/scripts/android-smoke.py
+            python3 .github/scripts/android-charge.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: scan-settle-emulator
-          path: android-*.png
+          path: |
+            android-*.png
+            android-*.mp4
           if-no-files-found: ignore
