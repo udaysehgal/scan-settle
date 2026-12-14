@@ -44,16 +44,22 @@ export default function Charge() {
   useEffect(() => {
     if (!invoice?.reference || !watching) return
     let stopped = false
+    let polling = false
     const reference = invoice.reference
     async function poll() {
+      if (polling || stopped) return
+      polling = true
       try {
         const signatures = await connection.getSignaturesForAddress(reference, { limit: 5 }, 'confirmed')
         for (const entry of signatures) {
           if (stopped || entry.err || seen.current.has(entry.signature)) continue
-          seen.current.add(entry.signature)
-          const tx = await connection.getParsedTransaction(entry.signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 })
+          const tx = await connection.getParsedTransaction(entry.signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 1 })
+          if (!tx) continue
           const keys = tx?.transaction.message.accountKeys.map((k) => k.pubkey.toBase58()) || []
-          if (!tx || tx.meta?.err || !keys.includes(reference.toBase58())) continue
+          if (!tx.meta || tx.meta.err || !keys.includes(reference.toBase58())) {
+            seen.current.add(entry.signature)
+            continue
+          }
           let lamports = 0n
           let payer = ''
           for (const ix of tx.transaction.message.instructions) {
@@ -63,8 +69,13 @@ export default function Charge() {
             lamports += BigInt(info.lamports)
             payer = info.source
           }
-          if (lamports === 0n) continue
+          if (lamports === 0n) {
+            seen.current.add(entry.signature)
+            continue
+          }
           const quote = await fetchQuote()
+          if (stopped) return
+          seen.current.add(entry.signature)
           const value = paiseFor(lamports, quote.paisePerSol)
           setPayment({ signature: entry.signature, payer, lamports, paise: value, paisePerSol: quote.paisePerSol, enough: value >= invoice!.paise * TOLERANCE })
           setWatching(false)
@@ -72,6 +83,8 @@ export default function Charge() {
         }
       } catch {
         // Devnet RPC hiccups are retried on the next poll.
+      } finally {
+        polling = false
       }
     }
     void poll()
@@ -95,10 +108,10 @@ export default function Charge() {
         <Card mode="outlined">
           <Card.Content style={styles.qrCard}>
             <Text variant="displaySmall">{rupees(invoice.paise)}</Text>
+            <Text variant="titleMedium">{watching ? 'Waiting for payment on devnet…' : 'Stopped watching'}</Text>
             <View style={styles.qr}>
               <QRCode value={invoiceUrl(invoice)} size={240} backgroundColor="#ffffff" />
             </View>
-            <Text variant="titleMedium">{watching ? 'Waiting for payment on devnet…' : 'Stopped watching'}</Text>
             <Text variant="bodySmall" selectable>To {invoice.recipient.toBase58()}</Text>
             <Button onPress={() => { setInvoice(undefined); setWatching(false) }}>Cancel</Button>
           </Card.Content>
