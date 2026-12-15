@@ -155,7 +155,7 @@ else:
 adb("shell", "input", "tap", *review)
 wait_for(lambda: resumed(wallets), "Fake Wallet transaction approval")
 Path("android-transaction-review.png").write_bytes(adb("exec-out", "screencap", "-p"))
-tap("SIGN AND SEND", "SIGN & SEND", "SIGN AND SEND TRANSACTIONS", "APPROVE", "SIGN")
+tap("AUTHORIZE", "SIGN AND SEND", "SIGN & SEND", "SIGN AND SEND TRANSACTIONS", "APPROVE", "SIGN")
 
 
 def confirmed_payment():
