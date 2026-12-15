@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import bs58 from 'bs58'
 import { Linking, ScrollView, StyleSheet } from 'react-native'
 import { Button, Card, Text } from 'react-native-paper'
 import { CameraView, useCameraPermissions } from 'expo-camera'
@@ -8,6 +9,7 @@ import { useCluster } from '@/components/cluster/cluster-provider'
 import { ClusterNetwork } from '@/components/cluster/cluster-network'
 import { formatSol, type Invoice, lamportsFor, parseInvoice, type Quote, SAMPLE_INVOICE } from '@/utils/invoice'
 import { fetchQuote } from '@/utils/quote'
+import { getReviewedPayment } from '@/utils/reviewed-payment'
 
 const priceSource = 'https://www.coingecko.com/en/coins/solana/inr'
 
@@ -19,7 +21,7 @@ function withReference(instruction: TransactionInstruction, invoice: Invoice) {
 }
 
 export default function Checkout() {
-  const { account, connection, signAndSendTransactions } = useMobileWallet()
+  const { account, connection, signTransactions, signAndSendTransactions } = useMobileWallet()
   const { selectedCluster } = useCluster()
   const [permission, requestPermission] = useCameraPermissions()
   const [scanning, setScanning] = useState(false)
@@ -96,8 +98,25 @@ export default function Checkout() {
         recentBlockhash: value.blockhash,
         instructions: [withReference(SystemProgram.transfer({ fromPubkey: account.address, toPubkey: invoice.recipient, lamports }), invoice)],
       }).compileToLegacyMessage())
-      sent = await signAndSendTransactions(transaction, context.slot)
-      setSignature(sent)
+      let signed: VersionedTransaction | undefined
+      try {
+        signed = await signTransactions(transaction)
+      } catch (error) {
+        // Wallets can omit the sign-only MWA method. A failed send is never retried through a second path.
+        if (!(error instanceof Error && 'code' in error && error.code === -32601)) throw error
+        if (quote.expiresAt <= Date.now()) throw new Error('Refresh the expired quote before paying.')
+        sent = await signAndSendTransactions(transaction, context.slot)
+        setSignature(sent)
+      }
+      if (signed) {
+        const { bytes, signature: paymentSignature } = getReviewedPayment(transaction, signed)
+        if (quote.expiresAt <= Date.now()) throw new Error('The quote expired during approval. Refresh it before paying.')
+        // Keep the known signature through an ambiguous network error so the customer can check before retrying.
+        sent = bs58.encode(paymentSignature)
+        setSignature(sent)
+        await connection.sendRawTransaction(bytes, { minContextSlot: context.slot, preflightCommitment: 'confirmed' })
+      }
+      if (!sent) throw new Error('The wallet did not return a payment signature.')
       const result = await connection.confirmTransaction({ ...value, signature: sent }, 'confirmed')
       if (result.value.err) throw new Error('The transfer failed on-chain.')
       setConfirmed(true)
