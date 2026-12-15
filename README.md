@@ -45,6 +45,8 @@ The native checkout, merchant Charge screen with on-chain confirmation, invoice 
 
 The [merchant APK emulator run](https://github.com/udaysehgal/scan-settle/actions/runs/49377960323) verified a clean install, Fake Wallet login through Mobile Wallet Adapter, and an installed Charge screen that generates a ₹49 payment QR and watches devnet.
 
+The [funded checkout emulator run](https://github.com/udaysehgal/scan-settle/actions/runs/49622836384) installed the published APK, signed a ₹49 checkout in Fake Wallet through Mobile Wallet Adapter, and showed "Transfer confirmed" for a [finalized devnet payment](https://explorer.solana.com/tx/57S29oMy5wZcJFoFpsfUhoefBwqTM3qFfYJTCNPRpzuF9oWg4S1xnXDdbmiiCGNCDwonoQWXbc83gMj7QDDtVqay?cluster=devnet). [Demo video](https://youtu.be/I_1c4PwfI5w)
+
 - [App launch on the emulator](docs/android-connect.png)
 - [Fake Wallet authorization request](docs/android-wallet-handoff.png)
 - [Live SOL quote in the installed app](docs/android-checkout.png)
