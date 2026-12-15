@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [feat/long-tail-scan-settle, feat/merchant-mode]
+    branches: [feat/long-tail-scan-settle, feat/merchant-mode, feat/devnet-broadcast-fix]
     paths-ignore:
       - 'README.md'
       - 'docs/**'
