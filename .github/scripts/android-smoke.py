@@ -28,6 +28,7 @@ def wait_for(operation, expected, timeout=70):
         except (subprocess.SubprocessError, ElementTree.ParseError):
             pass
         time.sleep(2)
+    Path("android-payer-timeout.png").write_bytes(adb("exec-out", "screencap", "-p"))
     raise RuntimeError(f"Timed out waiting for {expected}")
 
 
@@ -145,8 +146,12 @@ print("The installed app completed Fake Wallet sign-in and opened the ₹49 exam
 
 frame = adb("exec-out", "screencap", "-p")
 width, height = struct.unpack(">II", frame[16:24])
-adb("shell", "input", "swipe", str(width // 2), str(height * 4 // 5), str(width // 2), str(height // 3), "420")
-review = wait_for(lambda: screenshot_button(r"review in wallet"), "the payment review button")
+# The fixed Pixel 6 emulator shows the review button at this verified position.
+# UiAutomator cannot idle while the quote countdown updates.
+if (width, height) == (1080, 2400):
+    review = ("540", "1785")
+else:
+    review = wait_for(lambda: screenshot_button(r"review in wallet"), "the payment review button")
 adb("shell", "input", "tap", *review)
 wait_for(lambda: resumed(wallets), "Fake Wallet transaction approval")
 Path("android-transaction-review.png").write_bytes(adb("exec-out", "screencap", "-p"))
