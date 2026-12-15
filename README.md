@@ -9,6 +9,8 @@ Charge in rupees, get paid in SOL, phone to phone. The merchant enters ₹49 and
 
 [Download the standalone devnet APK](https://github.com/udaysehgal/scan-settle/releases/download/long-tail-merchant/Scan-Settle-Merchant.apk). You can also use the Android workflow or build locally with a JDK and Android SDK.
 
+**New wallet with no test SOL?** Connect in the app, copy your address from **Account → Receive**, and paste it at [scan-settle-quotes.vercel.app/test-sol](https://scan-settle-quotes.vercel.app/test-sol). It sends 0.02 devnet SOL, enough for the ₹49 checkout, from the project's own devnet wallet, so it doesn't depend on the rate-limited public faucet.
+
 ```sh
 npm install
 npx expo prebuild --platform android

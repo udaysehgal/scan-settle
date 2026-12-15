@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan &amp; Settle · test SOL</title>
+<style>
+  body{background:#f4f1e9;color:#192724;font:16px/1.5 system-ui,sans-serif;margin:0}
+  main{max-width:27rem;margin:4rem auto;padding:1.5rem;background:#fff;border-radius:1rem}
+  input,button{font:inherit;width:100%;box-sizing:border-box;padding:.7rem;border-radius:.6rem;border:1px solid #c9c3b4;margin-top:.6rem}
+  button{background:#15604a;color:#fff;border:0;cursor:pointer}
+  button:disabled{opacity:.6}
+  ol{padding-left:1.2rem}
+  a{color:#15604a}
+  #out{margin-top:1rem;word-break:break-all}
+</style>
+<main>
+  <h1>Get test SOL</h1>
+  <p>The Android checkout pays in test SOL on Solana devnet. A new wallet starts with none, so we send enough for a ₹49 payment.</p>
+  <ol>
+    <li>In the app, connect your wallet, then open <b>Account → Receive</b> and copy the address.</li>
+    <li>Paste it here and tap the button. You get 0.02 devnet SOL, which has no real value.</li>
+  </ol>
+  <form id="f">
+    <input id="a" placeholder="Devnet wallet address" autocomplete="off" required>
+    <button id="b">Send 0.02 test SOL</button>
+  </form>
+  <p id="out" role="status"></p>
+</main>
+<script>
+const out = document.getElementById("out"), button = document.getElementById("b");
+document.getElementById("f").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  button.disabled = true; out.textContent = "Sending…";
+  try {
+    const response = await fetch("/api/test-sol", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: document.getElementById("a").value }) });
+    const data = await response.json();
+    if (data.status === "funded" || data.status === "sent") {
+      out.innerHTML = 'Sent 0.02 test SOL. <a target="_blank" rel="noopener" href="https://explorer.solana.com/tx/' + data.signature + '?cluster=devnet">View on Solana Explorer</a>. Go back to the app and pay.';
+    } else if (data.status === "already-funded") {
+      out.textContent = "This wallet already has " + data.balance + " test SOL, enough to pay.";
+    } else out.textContent = data.error || "Something went wrong. Try again.";
+  } catch { out.textContent = "Something went wrong. Try again."; }
+  button.disabled = false;
+});
+</script>
+</html>
