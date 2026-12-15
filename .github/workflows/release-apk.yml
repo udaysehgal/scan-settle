@@ -1,0 +1,32 @@
+name: Replace release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Android APK run whose artifact replaces the release APK
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scan-settle-android
+          path: apk
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Check the APK carries no API key and upload it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=$(find apk -name '*.apk' | head -1)
+          ls -la "$apk"
+          if unzip -p "$apk" 'assets/*' | grep -aqE 'CG-[A-Za-z0-9]{16,}'; then echo 'API key found in APK'; exit 1; fi
+          cp "$apk" Scan-Settle-Merchant.apk
+          gh release upload long-tail-merchant Scan-Settle-Merchant.apk --clobber --repo "$GITHUB_REPOSITORY"
