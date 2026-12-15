@@ -1,0 +1,59 @@
+name: Verify funded merchant receipt
+
+on:
+  push:
+    branches: [feat/long-tail-apk-distribution]
+    paths: [.github/workflows/merchant-receipt.yml, .github/scripts/android-charge.py]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: scan-settle-android
+          path: apk
+          github-token: ${{ github.token }}
+          run-id: '49377960323'
+      - name: Prepare Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdkmanager 'system-images;android-35;google_apis;x86_64' < /dev/null
+          echo no | avdmanager create avd --force --name checkout --package 'system-images;android-35;google_apis;x86_64'
+          nohup emulator -avd checkout -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 < /dev/null &
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          npx --yes solana-mobile@latest device install fakewallet
+          python3 .github/scripts/android-charge.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-merchant-invoice
+          path: android-charge-qr.png
+          if-no-files-found: error
+      - name: Wait for the app to confirm the funded invoice
+        run: python3 .github/scripts/android-charge.py verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merchant-receipt-evidence
+          path: |
+            android-*.png
+            android-*.mp4
+            emulator.log
+          if-no-files-found: ignore
