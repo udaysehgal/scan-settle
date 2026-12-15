@@ -7,7 +7,7 @@ Charge in rupees, get paid in SOL, phone to phone. The merchant enters ₹49 and
 
 ## Install and try
 
-[Download the standalone devnet APK](https://github.com/udaysehgal/scan-settle/releases/download/long-tail-android/Scan-Settle-Devnet.apk). You can also use the Android workflow or build locally with a JDK and Android SDK.
+[Download the standalone devnet APK](https://github.com/udaysehgal/scan-settle/releases/download/long-tail-merchant/Scan-Settle-Merchant.apk). You can also use the Android workflow or build locally with a JDK and Android SDK.
 
 ```sh
 npm install
@@ -16,7 +16,9 @@ cd android
 ./gradlew assembleRelease
 ```
 
-The standalone APK is at `android/app/build/outputs/apk/release/app-release.apk`. Install it and a Mobile Wallet Adapter wallet: Solflare or Phantom set to devnet on a phone, or Fake Wallet on an emulator (`npx solana-mobile@latest device install fakewallet`). Connect on Solana devnet and fund the test wallet with devnet SOL from https://faucet.solana.com (sign in with GitHub). The ₹49 example costs about 0.005 SOL. On the Checkout tab, scan the [sample invoice](https://scan-settle-quotes.vercel.app/) or tap **Try a ₹49 example**. Review the recipient and amount, tap **Review in wallet**, and approve. Follow the confirmed signature to Solana Explorer.
+The standalone APK is at `android/app/build/outputs/apk/release/app-release.apk`. Install it with a Mobile Wallet Adapter wallet. Use Solflare or Phantom set to devnet on a phone, or Fake Wallet on an emulator (`npx solana-mobile@latest device install fakewallet`). Connect on Solana devnet and fund the test wallet with test SOL. You can request it from the [Solana faucet](https://faucet.solana.com/).
+
+On the Checkout tab, scan the [sample invoice](https://scan-settle-quotes.vercel.app/) or tap **Try a ₹49 example**. The live quote shows the SOL amount before you pay. Review the recipient and amount, tap **Review in wallet**, and approve. Follow the confirmed signature to Solana Explorer. For a two-device test, open **Charge** on one device and **Checkout** on the other.
 
 An invoice has this form.
 
@@ -41,8 +43,9 @@ The project began with `npx solana-mobile@latest create scan-settle --template e
 
 The native checkout, merchant Charge screen with on-chain confirmation, invoice format, price service, devnet transfer flow and APK workflow were built during Long Tail.
 
-The [Android emulator run](https://github.com/udaysehgal/scan-settle/actions/runs/49146403127) verified a clean install of the published APK, signed Fake Wallet login through Mobile Wallet Adapter, and the ₹49 example with a live SOL quote.
+The [merchant APK emulator run](https://github.com/udaysehgal/scan-settle/actions/runs/49377960323) verified a clean install, Fake Wallet login through Mobile Wallet Adapter, and an installed Charge screen that generates a ₹49 payment QR and watches devnet.
 
 - [App launch on the emulator](docs/android-connect.png)
 - [Fake Wallet authorization request](docs/android-wallet-handoff.png)
 - [Live SOL quote in the installed app](docs/android-checkout.png)
+- [Merchant invoice and devnet watcher](docs/android-merchant-qr.png)
