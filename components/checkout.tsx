@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Linking, ScrollView, StyleSheet } from 'react-native'
 import { Button, Card, Text } from 'react-native-paper'
 import { CameraView, useCameraPermissions } from 'expo-camera'
-import { SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
+import { SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
 import { useMobileWallet } from '@wallet-ui/react-native-web3js'
 import { useCluster } from '@/components/cluster/cluster-provider'
 import { ClusterNetwork } from '@/components/cluster/cluster-network'
 import { formatSol, type Invoice, lamportsFor, parseInvoice, type Quote, SAMPLE_INVOICE } from '@/utils/invoice'
+import { fetchQuote } from '@/utils/quote'
 
-const origin = process.env.EXPO_PUBLIC_QUOTE_ORIGIN || 'https://scan-settle-quotes.vercel.app'
 const priceSource = 'https://www.coingecko.com/en/coins/solana/inr'
+
+// Invoices from the Charge screen carry a one-time reference key. Adding it as a read-only account
+// lets the merchant's phone find this payment with getSignaturesForAddress.
+function withReference(instruction: TransactionInstruction, invoice: Invoice) {
+  if (invoice.reference) instruction.keys.push({ pubkey: invoice.reference, isSigner: false, isWritable: false })
+  return instruction
+}
 
 export default function Checkout() {
   const { account, connection, signAndSendTransactions } = useMobileWallet()
@@ -38,20 +45,13 @@ export default function Checkout() {
     setQuote(undefined)
     setMessage('')
     setPending(true)
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 9000)
     try {
-      const response = await fetch(`${origin}/api/quote`, { signal: controller.signal })
-      const result: Quote = await response.json()
-      if (!response.ok || !Number.isSafeInteger(result.paisePerSol) || result.paisePerSol <= 0
-          || !Number.isFinite(result.observedAt) || !Number.isFinite(result.expiresAt)
-          || result.expiresAt <= Date.now() || result.source !== 'CoinGecko API') throw new Error('Bad quote')
+      const result = await fetchQuote()
       setNow(Date.now())
       setQuote(result)
     } catch {
       setMessage('A current CoinGecko quote is unavailable. Try again.')
     } finally {
-      clearTimeout(timeout)
       setPending(false)
     }
   }
@@ -94,7 +94,7 @@ export default function Checkout() {
       const transaction = new VersionedTransaction(new TransactionMessage({
         payerKey: account.address,
         recentBlockhash: value.blockhash,
-        instructions: [SystemProgram.transfer({ fromPubkey: account.address, toPubkey: invoice.recipient, lamports })],
+        instructions: [withReference(SystemProgram.transfer({ fromPubkey: account.address, toPubkey: invoice.recipient, lamports }), invoice)],
       }).compileToLegacyMessage())
       sent = await signAndSendTransactions(transaction, context.slot)
       setSignature(sent)
