@@ -2,7 +2,7 @@ import re
 import csv
 import io
 import json
-import os
+import sys
 import struct
 import subprocess
 import time
@@ -96,45 +96,43 @@ def resumed(wallet_packages):
     return None
 
 
-apks = list(Path("apk").rglob("*.apk"))
-if len(apks) != 1:
-    raise RuntimeError(f"Expected one standalone APK, found {len(apks)}")
-adb("install", str(apks[0]), timeout=120)
-adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
-point = wait_for(lambda: visible_label("Connect"), "the native Connect button")
-Path("android-connect.png").write_bytes(adb("exec-out", "screencap", "-p"))
+if sys.argv[1] == "prepare":
+    apks = list(Path("apk").rglob("*.apk"))
+    if len(apks) != 1:
+        raise RuntimeError(f"Expected one standalone APK, found {len(apks)}")
+    adb("install", str(apks[0]), timeout=120)
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    point = wait_for(lambda: visible_label("Connect"), "the native Connect button")
+    Path("android-connect.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    wallets = [
+        line.removeprefix("package:").strip()
+        for line in adb("shell", "pm", "list", "packages").decode().splitlines()
+        if "fakewallet" in line.lower()
+    ]
+    if not wallets:
+        raise RuntimeError("The official testing wallet did not install.")
+    adb("shell", "input", "tap", *point)
+    print(wait_for(lambda: resumed(wallets), "Mobile Wallet Adapter to open Fake Wallet"))
+    Path("android-wallet-handoff.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    sign_in = wait_for(lambda: visible_label("SIGN IN"), "Fake Wallet sign-in approval")
+    adb("shell", "input", "tap", *sign_in)
+    wait_for(lambda: visible_label("Account"), "the native app after signed wallet login")
+    tap("Account")
+    tap("Receive")
+    address = wait_for(read_wallet_address, "the emulator Fake Wallet public receiving address")
+    assert address != MERCHANT
+    print(f"Ephemeral devnet test wallet: {address}", flush=True)
+    Path("emulator-wallet.txt").write_text(address + "\n")
+    raise SystemExit(0)
+
+address = Path("emulator-wallet.txt").read_text().strip()
 wallets = [
     line.removeprefix("package:").strip()
     for line in adb("shell", "pm", "list", "packages").decode().splitlines()
     if "fakewallet" in line.lower()
 ]
-if not wallets:
-    raise RuntimeError("The official testing wallet did not install.")
-adb("shell", "input", "tap", *point)
-print(wait_for(lambda: resumed(wallets), "Mobile Wallet Adapter to open Fake Wallet"))
-Path("android-wallet-handoff.png").write_bytes(adb("exec-out", "screencap", "-p"))
-sign_in = wait_for(lambda: visible_label("SIGN IN"), "Fake Wallet sign-in approval")
-adb("shell", "input", "tap", *sign_in)
-wait_for(lambda: visible_label("Try a ₹49 example"), "the native checkout after signed wallet login")
-tap("Account")
-tap("Receive")
-address = wait_for(read_wallet_address, "the emulator Fake Wallet public receiving address")
-assert address != MERCHANT
-print(f"Ephemeral devnet test wallet: {address}", flush=True)
-starting = rpc("getBalance", address, {"commitment": "confirmed"})["value"]
-faucet_error = None
-if starting < 50_000_000:
-    for attempt in range(3):
-        try:
-            rpc("requestAirdrop", address, 100_000_000, {"commitment": "confirmed"})
-            wait_for(lambda: rpc("getBalance", address, {"commitment": "confirmed"})["value"] >= 50_000_000,
-                     "the devnet faucet confirmation", timeout=45)
-            faucet_error = None
-            break
-        except Exception as error:
-            faucet_error = error
-            if attempt < 2:
-                time.sleep(5)
+wait_for(lambda: rpc("getBalance", address, {"commitment": "confirmed"})["value"] >= 12_000_000,
+         "the funded devnet wallet", timeout=480)
 
 tap("Checkout")
 tap("Try a ₹49 example")
@@ -144,10 +142,6 @@ time.sleep(5)
 wait_for(lambda: resumed([APP]), "the native app after loading the quote")
 Path("android-checkout.png").write_bytes(adb("exec-out", "screencap", "-p"))
 print("The installed app completed Fake Wallet sign-in and opened the ₹49 example.")
-if faucet_error:
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        summary.write(f"Funded transfer blocked by the public Solana devnet faucet: {faucet_error}\n")
-    raise RuntimeError("Devnet test faucet could not fund the emulator wallet") from faucet_error
 
 frame = adb("exec-out", "screencap", "-p")
 width, height = struct.unpack(">II", frame[16:24])

@@ -1,4 +1,4 @@
-name: Verify the packaged devnet APK
+name: Verify funded devnet checkout
 
 on:
   push:
@@ -12,7 +12,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 25
+    env:
+      ANDROID_SERIAL: emulator-5554
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,28 +25,36 @@ jobs:
           name: scan-settle-android
           path: apk
           github-token: ${{ github.token }}
-          run-id: '49141257952'
-      - name: Enable KVM
+          run-id: '49377960323'
+      - name: Prepare Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install screenshot text recognition
-        run: sudo apt-get install -y tesseract-ocr
-      - uses: reactivecircus/android-emulator-runner@v2
+          sudo apt-get install -y tesseract-ocr
+          sdkmanager 'system-images;android-35;google_apis;x86_64' < /dev/null
+          echo no | avdmanager create avd --force --name checkout --package 'system-images;android-35;google_apis;x86_64'
+          nohup emulator -avd checkout -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 < /dev/null &
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          npx --yes solana-mobile@latest device install fakewallet
+          python3 .github/scripts/android-smoke.py prepare
+      - uses: actions/upload-artifact@v4
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: |
-            npx --yes solana-mobile@latest device install fakewallet
-            python3 .github/scripts/android-smoke.py
+          name: emulator-funding-address
+          path: emulator-wallet.txt
+          if-no-files-found: error
+      - name: Sign and verify the funded payment
+        run: python3 .github/scripts/android-smoke.py pay
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scan-settle-emulator
+          name: scan-settle-paid-evidence
           path: |
             android-*.png
             android-payment.json
+            emulator.log
           if-no-files-found: ignore
