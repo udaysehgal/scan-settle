@@ -9,6 +9,7 @@ import { useCluster } from '@/components/cluster/cluster-provider'
 import { ClusterNetwork } from '@/components/cluster/cluster-network'
 import { formatSol, type Invoice, lamportsFor, parseInvoice, type Quote, SAMPLE_INVOICE } from '@/utils/invoice'
 import { fetchQuote } from '@/utils/quote'
+import { getReviewedPayment } from '@/utils/reviewed-payment'
 
 const priceSource = 'https://www.coingecko.com/en/coins/solana/inr'
 
@@ -108,18 +109,12 @@ export default function Checkout() {
         setSignature(sent)
       }
       if (signed) {
-        const expected = transaction.message.serialize()
-        const received = signed.message.serialize()
-        if (received.length !== expected.length || !received.every((byte, index) => byte === expected[index])) {
-          throw new Error('The wallet returned a different transaction.')
-        }
-        const paymentSignature = signed.signatures[0]
-        if (!paymentSignature?.some((byte) => byte !== 0)) throw new Error('The wallet did not sign the payment.')
+        const { bytes, signature: paymentSignature } = getReviewedPayment(transaction, signed)
         if (quote.expiresAt <= Date.now()) throw new Error('The quote expired during approval. Refresh it before paying.')
         // Keep the known signature through an ambiguous network error so the customer can check before retrying.
         sent = bs58.encode(paymentSignature)
         setSignature(sent)
-        await connection.sendRawTransaction(signed.serialize(), { minContextSlot: context.slot, preflightCommitment: 'confirmed' })
+        await connection.sendRawTransaction(bytes, { minContextSlot: context.slot, preflightCommitment: 'confirmed' })
       }
       if (!sent) throw new Error('The wallet did not return a payment signature.')
       const result = await connection.confirmTransaction({ ...value, signature: sent }, 'confirmed')
