@@ -32,6 +32,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           sudo apt-get install -y tesseract-ocr
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          for tool_dir in "$sdk/cmdline-tools/latest/bin" "$sdk/emulator" "$sdk/platform-tools"; do
+            echo "$tool_dir" >> "$GITHUB_PATH"
+            export PATH="$tool_dir:$PATH"
+          done
           sdkmanager 'system-images;android-35;google_apis;x86_64' < /dev/null
           echo no | avdmanager create avd --force --name checkout --package 'system-images;android-35;google_apis;x86_64'
           nohup emulator -avd checkout -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 < /dev/null &
